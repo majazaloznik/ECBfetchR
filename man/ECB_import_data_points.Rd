@@ -2,27 +2,29 @@
 % Please edit documentation in R/importing.R
 \name{ECB_import_data_points}
 \alias{ECB_import_data_points}
-\title{Insert data points from ECB}
+\title{Insert data points for one ECB series}
 \usage{
 ECB_import_data_points(series_key, con, schema = "platform")
 }
 \arguments{
-\item{series_key}{Character. An ECB series key (e.g., "ICP.M.U2.N.000000.4.ANR").}
+\item{series_key}{Character. An ECB series key.}
 
 \item{con}{Database connection}
 
 \item{schema}{Schema name}
 }
 \value{
-Insertion results (invisibly)
+list(new_vintages, new_datapoints) (invisibly), both zero if
+  there was nothing new.
 }
 \description{
-Function to prepare and insert ECB data points. The function first prepares
-the required vintages and inserts them, then prepares the data points
-table and inserts it. The function returns the results invisibly.
+Prepares and inserts the vintage, then the data points, for one series.
+"Nothing new" is not an error: it returns zero counts. Any other failure
+(including the ECB API being down) is raised, so callers can't mistake it
+for "nothing new". If the data import fails after the vintage was
+inserted, the empty vintages are removed first, otherwise the next run
+would see "not new" and never retry.
 }
 \details{
-This is a ECB specific function, which should be followed by the generic
-UMARimportR function to write the vintage hashes and clean up redundant
-vintages.
+Follow with `UMARimportR::vintage_cleanup()` for the series' table.
 }

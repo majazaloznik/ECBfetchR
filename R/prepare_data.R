@@ -51,6 +51,9 @@ prepare_vintage_table <- function(series_key, con, schema = "platform") {
     sprintf("https://data-api.ecb.europa.eu/service/data/%s/%s", dataflow, key_part),
     query = list(detail = "dataonly")
   )
+  if (httr::http_error(resp)) {
+    stop("ECB API: HTTP ", httr::status_code(resp), " for ", series_key, call. = FALSE)
+  }
 
   last_modified <- httr::parse_http_date(httr::headers(resp)$`last-modified`)
   last_modified_utc <- lubridate::force_tz(last_modified, "UTC")
@@ -61,8 +64,11 @@ prepare_vintage_table <- function(series_key, con, schema = "platform") {
   if(!is.null(latest)){latest_utc <- lubridate::force_tz(latest, "UTC")}
 
   if (!is.null(latest) && latest_utc >= last_modified_utc) {
-    cat("No updates since", format(latest, "%Y-%m-%d %H:%M:%S"), "no new vintages will be inserted.\n")
-    return(NULL)
+    stop(structure(
+      class = c("ecb_not_new", "error", "condition"),
+      list(message = paste("No updates for", series_key, "since",
+                           format(latest, "%Y-%m-%d %H:%M:%S")),
+           call = NULL)))
   }
 
   data.frame(series_id = series_id, published = last_modified)
@@ -94,7 +100,7 @@ prepare_ecb_data_for_insert <- function(series_key, con, schema = "platform") {
   # Get raw data
   table_code <- sub("\\.(.*)", "", series_key)
   tbl_id <- UMARaccessR::sql_get_table_id_from_table_code(con, table_code, schema)
-  raw <- ecb::get_data(series_key)
+  raw <- ecb_api(ecb::get_data(series_key))
   interval_id <- unique(raw$freq)
   # prep dataframe, including adding dummy flag column..
   df <- raw |>

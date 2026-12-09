@@ -41,3 +41,17 @@ test_that("period format works ", {
   expect_true(format_period_id("2000-Q2", "Q") == "2000Q2")
   expect_true(format_period_id("2000-03", "M") == "2000M03")
 })
+
+test_that("series_key_from_code inverts construct_series_code", {
+  expect_equal(series_key_from_code("ECB--ICP--U2--N--000000--4--ANR--M"),
+               "ICP.M.U2.N.000000.4.ANR")
+  expect_equal(series_key_from_code(c("ECB--FM--U2--EUR--RT--MM--EURIBOR3MD_--HSTA--M",
+                                      "ECB--BPS--N--I9--W1--S1--S1--LE--N--FA--_T--F--_Z--EUR--_T--_X--N--ALL--Q")),
+               c("FM.M.U2.EUR.RT.MM.EURIBOR3MD_.HSTA",
+                 "BPS.Q.N.I9.W1.S1.S1.LE.N.FA._T.F._Z.EUR._T._X.N.ALL"))
+})
+
+test_that("ecb_api keeps only the first line of the error", {
+  expect_error(ecb_api(stop("HTTP failure: 503\n<html>long page</html>")),
+               "^ECB API: HTTP failure: 503$")
+})

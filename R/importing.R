@@ -64,52 +64,47 @@ ECB_import_structure <- function(series_key, con,  source_id = 8, schema = "plat
 
 
 
-#' Insert data points from ECB
+#' Insert data points for one ECB series
 #'
-#' Function to prepare and insert ECB data points. The function first prepares
-#' the required vintages and inserts them, then prepares the data points
-#' table and inserts it. The function returns the results invisibly.
+#' Prepares and inserts the vintage, then the data points, for one series.
+#' "Nothing new" is not an error: it returns zero counts. Any other failure
+#' (including the ECB API being down) is raised, so callers can't mistake it
+#' for "nothing new". If the data import fails after the vintage was
+#' inserted, the empty vintages are removed first, otherwise the next run
+#' would see "not new" and never retry.
 #'
-#' This is a ECB specific function, which should be followed by the generic
-#' UMARimportR function to write the vintage hashes and clean up redundant
-#' vintages.
+#' Follow with `UMARimportR::vintage_cleanup()` for the series' table.
 #'
-#' @param series_key Character. An ECB series key (e.g., "ICP.M.U2.N.000000.4.ANR").
+#' @param series_key Character. An ECB series key.
 #' @param con Database connection
 #' @param schema Schema name
 #'
-#' @return Insertion results (invisibly)
+#' @return list(new_vintages, new_datapoints) (invisibly), both zero if
+#'   there was nothing new.
 #' @export
 ECB_import_data_points <- function(series_key, con, schema = "platform") {
-  message("Preparing vintage for: ", series_key, " into schema ", schema)
-  # collect outputs from the functions into one result list
-  result <- list()
-  # Try to prepare  vintage table but catch any errors
-  vintage_result <- tryCatch(
-    expr = {list(
-      vintages = prepare_vintage_table(series_key, con, schema),
-      error = NULL)},
-    error = function(e) {
-      error_msg <- conditionMessage(e)
-      message("Note: ", error_msg)
-      return(list(
-        vintages = NULL,
-        error = error_msg))})
-  # Store error message if any
-  result$vintage_error <- vintage_result$error
-  # Only proceed with import if vintages were prepared successfully
-  if (!is.null(vintage_result$vintages)) {
-    # import vintages
-    result$vintages <- UMARimportR::insert_new_vintage(con, vintage_result$vintages, schema)
-    message("Vintage imported for: ", series_key)
+  message("Importing data points for: ", series_key, " into schema ", schema)
 
-    # Prepare data in ecb-specific way
+  vintages <- tryCatch(
+    prepare_vintage_table(series_key, con, schema),
+    ecb_not_new = function(e) {
+      message(conditionMessage(e))
+      NULL
+    })
+  if (is.null(vintages)) return(invisible(list(new_vintages = 0L, new_datapoints = 0L)))
+
+  new_vintages <- sum(UMARimportR::insert_new_vintage(con, vintages, schema)$count)
+
+  inserted <- tryCatch({
     prep_data <- prepare_ecb_data_for_insert(series_key, con, schema)
-    # Insert the prepared data
-    result$data <- UMARimportR::insert_prepared_data_points(prep_data, con, schema)
-  } else {
-    message("Skipping import for ", series_key, " due to vintage preparation issue: ", vintage_result$error)
-  }
-  invisible(result)
+    UMARimportR::insert_prepared_data_points(prep_data, con, schema)
+  }, error = function(e) {
+    UMARimportR::remove_empty_vintages(con, schema)
+    stop(sprintf("%s: data import failed (%s); empty vintages removed",
+                 series_key, conditionMessage(e)), call. = FALSE)
+  })
+
+  invisible(list(new_vintages = new_vintages,
+                 new_datapoints = inserted$datapoints_inserted))
 }
 

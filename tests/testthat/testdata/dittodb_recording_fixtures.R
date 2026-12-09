@@ -153,11 +153,11 @@ con_test <- make_test_connection()
 # prepare_vintage_table("ECS.Q.I9.N.4D1.CNS051_50.A1", con_test)
 # stop_db_capturing()
 
-# start_db_capturing()
-# con_test <- make_test_connection()
-# fix_ecb_url()
-# vintage_table <- prepare_vintage_table("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
-# stop_db_capturing()
+start_db_capturing()
+con_test <- make_test_connection()
+fix_ecb_url()
+vintage_table <- prepare_vintage_table("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
+stop_db_capturing()
 
 start_db_capturing()
 con_test <- make_test_connection()
@@ -165,15 +165,56 @@ fix_ecb_url()
 ECB_import_data_points("ECS.Q.I9.N.4D1.CNS051_50.A1", con_test)
 stop_db_capturing()
 
+#' Get codelist values and descriptions from ECB API
+#'
+#' Retrieves all codes and descriptions for a specific ECB codelist.
+#'
+#' @param codelist_id Character. The codelist identifier (e.g., "CL_PROVIDER_FM_ID").
+#'
+#' @return Data frame with columns `code` and `description`.
+#' @export
+get_ecb_codelist <- function(codelist_id) {
+
+  codelist_url <- sprintf(
+    "https://data-api.ecb.europa.eu/service/codelist/ECB/%s",
+    codelist_id
+  )
+
+  resp <- httr::GET(codelist_url)
+
+  if (httr::status_code(resp) != 200) {
+    stop("Failed to retrieve codelist: ", httr::status_code(resp))
+  }
+
+  content <- httr::content(resp, as = "text", encoding = "UTF-8")
+
+  # Parse XML
+  xml_doc <- xml2::read_xml(content)
+
+  # Define namespaces
+  ns <- c(
+    str = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure",
+    com = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common"
+  )
+
+  # Find all Code elements
+  codes <- xml2::xml_find_all(xml_doc, ".//str:Code", ns = ns)
+
+  # Extract code IDs and descriptions
+  code_data <- data.frame(
+    code = xml2::xml_attr(codes, "id"),
+    description = xml2::xml_text(xml2::xml_find_first(codes, ".//com:Name", ns = ns)),
+    stringsAsFactors = FALSE
+  )
+
+  message(sprintf("Retrieved %d codes from %s", nrow(code_data), codelist_id))
+
+  code_data
+}
 
 
+# Get the huge provider list
+providers <- get_ecb_codelist("CL_DATA_TYPE_FM")
 
-
-ECB_import_data_points("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
-
-con_test <- make_test_connection()
-fix_ecb_url()
-debugonce(prepare_ecb_data_for_insert)
-
-prepare_ecb_data_for_insert("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
-ECB_import_data_points("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
+# Look up a specific code
+providers[providers$code == "HSTA", ]

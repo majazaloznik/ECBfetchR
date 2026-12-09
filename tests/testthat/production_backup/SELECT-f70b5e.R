@@ -6,6 +6,6 @@ structure(list(FREQ = c("Q", "Q", "Q", "Q", "Q"), REF_AREA = c("I9",
 "2004Q4", "2005Q1"), value = c(0x1.d72dd15f02c4dp+3, 0x1.962aa7ded6ba9p+3, 
 0x1.55291b823c85cp+3, 0x1.6c2ac753e707ep+3, 0x1.5e0262456f75ep+3
 ), flag = c("", "", "", "", ""), series_id = c(128646L, 128646L, 
-128646L, 128646L, 128646L), vintage_id = c(7247273L, 7247273L, 
-7247273L, 7247273L, 7247273L)), class = "data.frame", row.names = c(NA, 
+128646L, 128646L, 128646L), vintage_id = c(7250225L, 7250225L, 
+7250225L, 7250225L, 7250225L)), class = "data.frame", row.names = c(NA, 
 -5L))

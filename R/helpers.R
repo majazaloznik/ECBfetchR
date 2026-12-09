@@ -82,7 +82,7 @@ extract_key_dimensions <- function(key, dims_result) {
 #' @export
 construct_series_code <- function(series_key) {
   # Parse series key
-  dims_list <- ecb::get_dimensions(series_key)
+  dims_list <- ecb_api(ecb::get_dimensions(series_key))
   key_dims <- extract_key_dimensions(series_key, dims_list[[1]])
 
   dataflow_code <- regmatches(series_key, regexpr("^[[:alnum:]]+", series_key))
@@ -135,4 +135,34 @@ format_period_id <- function(period, interval_id) {
          "M" = gsub("-", "M", period),           # Monthly: replace hyphen with M
          stop("Unknown interval_id: ", interval_id, ". Expected 'A', 'Q', or 'M'.")
   )
+}
+
+
+#' Series key from series code
+#'
+#' Inverse of [construct_series_code()] without an API call:
+#' "ECB--ICP--U2--N--000000--4--ANR--M" becomes "ICP.M.U2.N.000000.4.ANR".
+#' Assumes FREQ is the first dimension of the key, as in ECB dataflows.
+#'
+#' @param series_code Character vector of database series codes.
+#'
+#' @return Character vector of ECB series keys.
+#' @export
+series_key_from_code <- function(series_code) {
+  parts <- strsplit(sub("^ECB--", "", series_code), "--", fixed = TRUE)
+  vapply(parts, \(p) paste(c(p[1], p[length(p)], p[-c(1, length(p))]), collapse = "."),
+         character(1))
+}
+
+
+#' Call the ECB API with a short error message
+#'
+#' The ecb package puts the whole HTML error page into its error message; keep
+#' only the first line ("HTTP failure: 503").
+#'
+#' @param expr expression calling the API.
+#' @keywords internal
+ecb_api <- function(expr) {
+  tryCatch(expr, error = function(e)
+    stop("ECB API: ", sub("\n.*", "", conditionMessage(e)), call. = FALSE))
 }

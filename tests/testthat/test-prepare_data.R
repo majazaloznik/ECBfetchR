@@ -13,8 +13,8 @@ test_that("prepare vintage existing", {
   dittodb::with_mock_db({
     con_test <- make_test_connection()
     fix_ecb_url()
-    vintage_table <- prepare_vintage_table("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test)
-    expect_true(is.null(vintage_table))
+    expect_error(prepare_vintage_table("BSI.M.AT.N.A.T00.A.1.Z5.0000.Z01.E", con_test),
+                 class = "ecb_not_new")
   })
 })
 
