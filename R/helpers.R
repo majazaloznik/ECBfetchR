@@ -81,26 +81,10 @@ extract_key_dimensions <- function(key, dims_result) {
 #' @return Character. The constructed series code.
 #' @export
 construct_series_code <- function(series_key) {
-  # Parse series key
-  dims_list <- ecb_api(ecb::get_dimensions(series_key))
-  key_dims <- extract_key_dimensions(series_key, dims_list[[1]])
-
-  dataflow_code <- regmatches(series_key, regexpr("^[[:alnum:]]+", series_key))
-
-  # Extract interval (FREQ dimension)
-  interval_id <- key_dims$value[key_dims$dim == "FREQ"]
-
-  # Get dimension values excluding FREQ
-  non_freq_dims <- key_dims[key_dims$dim != "FREQ", ]
-
-  # Construct series_code: source--dataflow--dimension_values--interval
-  paste0(
-    "ECB--",
-    dataflow_code, "--",
-    paste(non_freq_dims$value, collapse = "--"), "--",
-    interval_id
-  )
+  strsplit(series_key, ".", fixed = TRUE) |>
+    purrr::map_chr(\(p) paste(c("ECB", p[1], p[-(1:2)], p[2]), collapse = "--"))
 }
+
 
 
 #' Format period ID for database insertion

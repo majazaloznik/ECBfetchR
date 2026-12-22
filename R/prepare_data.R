@@ -47,9 +47,11 @@ prepare_vintage_table <- function(series_key, con, schema = "platform") {
   dataflow <- regmatches(series_key, regexpr("^[[:alnum:]]+", series_key))
   key_part <- sub("^[[:alnum:]]+\\.", "", series_key)
 
-  resp <- httr::GET(
+  resp <- httr::RETRY(
+    "GET",
     sprintf("https://data-api.ecb.europa.eu/service/data/%s/%s", dataflow, key_part),
-    query = list(detail = "dataonly")
+    query = list(detail = "dataonly"),
+    times = 4, pause_base = 5, terminate_on = c(400, 404)
   )
   if (httr::http_error(resp)) {
     stop("ECB API: HTTP ", httr::status_code(resp), " for ", series_key, call. = FALSE)
@@ -100,7 +102,10 @@ prepare_ecb_data_for_insert <- function(series_key, con, schema = "platform") {
   # Get raw data
   table_code <- sub("\\.(.*)", "", series_key)
   tbl_id <- UMARaccessR::sql_get_table_id_from_table_code(con, table_code, schema)
-  raw <- ecb_api(ecb::get_data(series_key))
+
+  get_data <- purrr::insistently(ecb::get_data,
+                                 rate = purrr::rate_backoff(pause_base = 5, max_times = 4))
+  raw <- ecb_api(get_data(series_key))
   interval_id <- unique(raw$freq)
   # prep dataframe, including adding dummy flag column..
   df <- raw |>

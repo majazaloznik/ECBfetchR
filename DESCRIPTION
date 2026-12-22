@@ -1,7 +1,7 @@
 Package: ECBfetchR
 Type: Package
 Title: Parse and Import ECB Data into UMAR Data Platform
-Version: 1.1.0
+Version: 1.1.1
 Authors@R: c(
     person(
       "Maja", "Zaloznik",
